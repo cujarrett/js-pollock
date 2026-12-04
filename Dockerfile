@@ -6,6 +6,6 @@ COPY . .
 RUN npm run build
 
 # The platform base image already carries Alpine's security fixes.
-FROM ghcr.io/cujarrett/base-nginx:1.31-alpine@sha256:5e63c3a33bc88975c3cee1e33e9a325c5656c4153b414f0f1cfe07b6e883fd0a
+FROM ghcr.io/cujarrett/base-nginx:1.31-alpine@sha256:7a098de13059faf7a0d62511ddc7ff0444f6aab29986ec90f84230a6c46d157e
 COPY --from=build /app/dist/js-pollock/browser /usr/share/nginx/html
 EXPOSE 80
