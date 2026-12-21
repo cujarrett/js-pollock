@@ -1,6 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from "@angular/core"
-import { MatIconModule } from "@angular/material/icon"
-import { MatButtonModule } from "@angular/material/button"
 
 import colorLuminance from "color-luminance"
 
@@ -58,11 +56,13 @@ const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length
   templateUrl: "./app.component.html",
   styleUrl: "./app.component.css",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ArtComponent, MatIconModule, MatButtonModule],
+  imports: [ArtComponent],
 })
 export class AppComponent {
   protected readonly map = maps[0]
-  protected readonly palette = signal<string[]>(this.buildRandomPalette())
+  protected readonly palette = signal<string[]>(
+    this.buildRandomPalette(document.documentElement.dataset["background"]),
+  )
   protected readonly showUi = signal(true)
   protected readonly showStory = signal(false)
   // Black or white, whichever reads best on the background.
@@ -86,7 +86,7 @@ export class AppComponent {
   }
 
   // palette[0] is the canvas background. The rest are stroke colors.
-  private buildRandomPalette(): string[] {
+  private buildRandomPalette(firstBackground?: string): string[] {
     const base = Math.floor(Math.random() * HUE_WHEEL.length)
     const scheme = pick(SCHEMES)
     const hues = scheme.map((offset) => HUE_WHEEL[(base + offset) % HUE_WHEEL.length])
@@ -107,6 +107,6 @@ export class AppComponent {
           ? palettes[pick(HUE_WHEEL)][pick(BACKGROUND_SHADES)]
           : pick(NEUTRAL_BACKGROUNDS)
 
-    return [background, ...strokes, "#ffffff", "#000000"]
+    return [firstBackground ?? background, ...strokes, "#ffffff", "#000000"]
   }
 }

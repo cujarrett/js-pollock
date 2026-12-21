@@ -24,6 +24,8 @@ interface Particle {
   color: string
 }
 
+const KEEP_COLOR_CHANCE = 0.5
+
 export default (opt: RendererOptions) => {
   const randFunc = opt.random ?? Math.random
   const random = createRange(randFunc)
@@ -49,7 +51,6 @@ export default (opt: RendererOptions) => {
   })
 
   const heightMap = heightMapImage.data
-  let time = 0
 
   const resetParticle = (particle: Partial<Particle> = {}): Particle => {
     const scale = Math.min(width, height) / 2
@@ -59,7 +60,8 @@ export default (opt: RendererOptions) => {
     p.position[0] += width / 2
     p.position[1] += height / 2
     p.radius = random(0.01, maxRadius)
-    p.duration = random(1, 500)
+    // Counted in steps, so a stroke lives 1 to 10 seconds.
+    p.duration = random(60, 600)
     p.time = random(0, p.duration)
     p.velocity = [random(-1, 1), random(-1, 1)]
     p.speed = random(0.5, 2) * dpr
@@ -70,14 +72,27 @@ export default (opt: RendererOptions) => {
 
   const particles: Particle[] = newArray(count).map(() => resetParticle())
 
+  // New strokes branch off a live one, so the painting grows outward as one piece.
+  // A branch off the canvas restarts at the center.
+  const startStroke = (particle: Particle) => {
+    const parent = particles[Math.floor(random(particles.length))]
+    const [x, y] = parent.position
+    const color = parent.color
+    const onCanvas = x >= 0 && x < width && y >= 0 && y < height
+
+    resetParticle(particle)
+    particle.time = 0
+    particle.position = onCanvas ? [x, y] : [width / 2, height / 2]
+    // Keeping the parent's color sometimes lets patches of one color form.
+    if (random() < KEEP_COLOR_CHANCE) particle.color = color
+  }
+
   const clear = () => {
     ctx.fillStyle = palette[0]
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
 
-  const step = (dt: number) => {
-    time += dt
-
+  const step = () => {
     particles.forEach((particle) => {
       const x = particle.position[0]
       const y = particle.position[1]
@@ -89,7 +104,7 @@ export default (opt: RendererOptions) => {
       const heightValue = heightMap[heightIndex * 4] / 255
 
       const pS = lerp(noiseScalar[0], noiseScalar[1], heightValue)
-      const noise = noise3D(fx * pS, fy * pS, particle.duration + time)
+      const noise = noise3D(fx * pS, fy * pS, particle.duration)
 
       const angle = noise * Math.PI * 2
       const speed = particle.speed + lerp(0.0, 2, 1 - heightValue)
@@ -101,7 +116,7 @@ export default (opt: RendererOptions) => {
       vec2.add(particle.position, particle.position, move)
 
       const s2 = pointilism
-      let radius = particle.radius * noise3D(x * s2, y * s2, particle.duration + time)
+      let radius = particle.radius * noise3D(x * s2, y * s2, particle.duration)
       radius *= lerp(0.01, 1.0, heightValue)
 
       ctx.beginPath()
@@ -114,17 +129,13 @@ export default (opt: RendererOptions) => {
       ctx.globalAlpha = globalAlpha
       ctx.stroke()
 
-      particle.time += dt
+      particle.time += 1
 
       if (particle.time > particle.duration) {
-        resetParticle(particle)
+        startStroke(particle)
       }
     })
   }
 
-  const debugLuma = () => {
-    ctx.putImageData(heightMapImage, 0, 0)
-  }
-
-  return { clear, step, debugLuma }
+  return { clear, step }
 }

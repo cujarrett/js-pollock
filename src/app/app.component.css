@@ -24,13 +24,25 @@
 }
 
 .actions {
+  display: flex;
   left: 10px;
   position: absolute;
   top: 10px;
 }
 
 .actions button {
+  width: 40px;
+  height: 40px;
   margin: 12px;
+  padding: 8px;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.actions svg {
+  display: block;
+  fill: currentColor;
 }
 
 .art {

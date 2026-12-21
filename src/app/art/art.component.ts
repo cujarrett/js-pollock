@@ -13,26 +13,37 @@ import createLoop from "raf-loop"
 import createConfig from "../../lib/create-config"
 import createRenderer from "../../lib/create-renderer"
 
+// Fast screens paint at the same speed as a 60 Hz one.
+const STEP_MS = 1000 / 60
+
 @Component({
   selector: "app-art",
   template: "<canvas #canvas></canvas>",
+  // cover keeps the art filling the window after a resize or rotation.
+  styles: `
+    :host {
+      position: absolute;
+      inset: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArtComponent {
   readonly map = input.required<string>()
   readonly palette = input.required<string[]>()
   readonly seed = input<string | undefined>(undefined)
-  readonly height = input<number>(window.innerHeight)
-  readonly width = input<number>(window.innerWidth)
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>("canvas")
   private readonly ready = signal(false)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private loop: any
-  private _seed = ""
-  private _map = ""
-  private _palette: string[] = []
 
   constructor() {
     afterNextRender(() => this.ready.set(true))
@@ -52,24 +63,15 @@ export class ArtComponent {
       maps: [this.map()],
       palettes: [this.palette()],
       seed: this.seed(),
-      height: this.height(),
-      width: this.width(),
+      height: window.innerHeight,
+      width: window.innerWidth,
     })
 
     this.refresh(config)
-    this.letterbox(this.canvasRef().nativeElement, [this.width(), this.height()])
-
-    this._seed = config.seedName
-    this._map = config.backgroundSrc
-    this._palette = config.palette
   }
 
   stop(): void {
     if (this.loop) this.loop.stop()
-  }
-
-  getMetadata(): { seed: string; map: string; palette: string[] } {
-    return { seed: this._seed, map: this._map, palette: this._palette }
   }
 
   private refresh(config: ReturnType<typeof createConfig>): void {
@@ -94,28 +96,17 @@ export class ArtComponent {
         backgroundImage: background,
       })
 
-      if (config.debugLuma) {
-        renderer.debugLuma()
-      } else {
-        renderer.clear()
-        this.loop.on("tick", () => {
-          renderer.step(config.interval)
-        })
-        this.loop.start()
-      }
+      renderer.clear()
+      let elapsed = STEP_MS
+      this.loop.on("tick", (dt: number) => {
+        elapsed = Math.min(elapsed + dt, 2 * STEP_MS)
+        if (elapsed < STEP_MS) return
+        elapsed -= STEP_MS
+        renderer.step()
+      })
+      this.loop.start()
     }
 
     background.src = config.backgroundSrc
-  }
-
-  private letterbox(element: HTMLCanvasElement, [pwidth, pheight]: [number, number]): void {
-    const aspect = element.width / element.height
-    const width = pwidth
-    const height = Math.round(width / aspect)
-    const y = Math.floor(pheight - height) / 2
-
-    element.style.top = `${y}px`
-    element.style.width = `${width}px`
-    element.style.height = `${height}px`
   }
 }
